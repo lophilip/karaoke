@@ -1,0 +1,4 @@
+# Ubuntu 20.04 ships Python 3.8: the newest NiceGUI that supports it is 2.x.
+nicegui>=2.20,<3 ; python_version < "3.9"
+# Pop!_OS / Ubuntu 22.04 (Python 3.10) and newer.
+nicegui>=3.0,<4 ; python_version >= "3.9"
