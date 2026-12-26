@@ -28,7 +28,7 @@ Settings are saved to `~/.config/karaoke/settings.json`.
 ./install-launcher.sh      # no sudo; run it as the person who will use the app
 ```
 
-This runs the setup, adds **Karaoke Mixer** to the applications menu and pins it to the dock. The icon runs `run.sh`. Closing the browser tab does not turn the microphone off: press **Stop** first. To get the page back, open http://localhost:8080. Run the script again if you move the folder.
+This runs the setup, adds **Karaoke Mixer** to the applications menu and pins it to the dock. The icon runs `run.sh`. Press **Quit** to turn everything off, or close the browser tab: the app quits by itself about 15 seconds later (not with `--no-browser`). Run the script again if you move the folder.
 
 ## Use
 

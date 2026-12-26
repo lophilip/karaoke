@@ -6,12 +6,13 @@ Run with ./run.sh (or ./venv/bin/python app.py), then open http://localhost:8080
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sys
 import time
 from dataclasses import asdict
 
-from nicegui import app, background_tasks, run, ui
+from nicegui import Client, app, background_tasks, run, ui
 
 from karaoke.engine import KaraokeEngine, levels, reverb_key, routing_key
 from karaoke.i18n import LANGUAGES, tr, tr_error
@@ -20,6 +21,8 @@ from karaoke.settings import LATENCY_CHOICES, PA_LATENCY_CHOICES, PRESETS, Setti
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("karaoke")
 
+OPEN_BROWSER = "--no-browser" not in sys.argv
+QUIT_GRACE = 15.0         # seconds without an open page before quitting (allows for reloads)
 DEFAULT = "__default__"   # select key for "system default" device
 
 settings = Settings.load()
@@ -71,7 +74,22 @@ async def stop_engine() -> None:
     _applied.update(levels=None, reverb=None, routing=None)
 
 
+async def quit_when_page_closed() -> None:
+    """Exit once the last browser tab has been closed: there is no terminal to Ctrl-C."""
+    last_seen = None  # stays None until a page has been opened for the first time
+    while True:
+        await asyncio.sleep(1)
+        if any(c.has_socket_connection for c in list(Client.instances.values())):
+            last_seen = time.monotonic()
+        elif last_seen is not None and time.monotonic() - last_seen > QUIT_GRACE:
+            log.info("page closed, quitting")
+            app.shutdown()
+            return
+
+
 app.on_startup(lambda: background_tasks.create(apply_loop()))
+if OPEN_BROWSER:
+    app.on_startup(lambda: background_tasks.create(quit_when_page_closed()))
 app.on_shutdown(engine.stop)
 
 
@@ -116,6 +134,21 @@ async def index() -> None:
                 rendered_lang = settings.language
                 ui.toggle(LANGUAGES, value=settings.language, on_change=change_language) \
                     .props("no-caps rounded")
+
+                async def quit_app() -> None:
+                    settings.save()
+                    await stop_engine()
+                    # Replace the page, so no "connection lost" message shows up.
+                    ui.run_javascript(
+                        "window.socket?.disconnect();"
+                        "document.body.innerHTML = '<h1 style=\"color:white;text-align:center;"
+                        "margin-top:30vh;font:2rem sans-serif\"></h1>';"
+                        f"document.querySelector('h1').textContent = {json.dumps(T('quit_done'))};")
+                    await asyncio.sleep(0.5)  # let the browser receive it
+                    app.shutdown()
+
+                ui.button(T("quit"), icon="power_settings_new", on_click=quit_app) \
+                    .props("outline color=red no-caps")
 
         if not engine.available:
             with ui.card().classes("w-full bg-red-900"):
@@ -235,5 +268,5 @@ async def index() -> None:
 
 
 if __name__ in {"__main__", "__mp_main__"}:
-    ui.run(title="Karaoke Mixer", port=8080, reload=False, show="--no-browser" not in sys.argv,
+    ui.run(title="Karaoke Mixer", port=8080, reload=False, show=OPEN_BROWSER,
            dark=True, favicon="🎤")
