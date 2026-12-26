@@ -118,3 +118,52 @@ def set_sink_input_volume(index: int, linear: float) -> bool:
         return _run(["pactl", "set-sink-input-volume", str(index), pct]).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+# --------------------------------------------------------------------------- mixer
+# System volumes shown in the GUI's mixer. The sound server is the single source of
+# truth: nothing here is stored in our settings.
+
+def _percent(block: Dict[str, str]) -> Optional[int]:
+    found = re.findall(r"(\d+)%", block.get("Volume", ""))
+    return max(map(int, found)) if found else None
+
+
+def _music_streams() -> List[Dict[str, str]]:
+    """Playback streams of other programs (browser etc.), without the karaoke app's own."""
+    return [b for b in _list_blocks("sink-inputs")
+            if not b.get("Driver", "").startswith("module-")
+            and not any(OWN_PREFIX in v for v in b.values())]
+
+
+def mixer_state(mic: str, speaker: str) -> Dict[str, Optional[int]]:
+    """Volumes in percent (None = not available), plus 'mic_muted' as 0/1."""
+    info = server_info() or {}
+    state: Dict[str, Optional[int]] = {"mic_input": None, "music": None, "speaker": None,
+                                       "mic_muted": 0}
+    for b in _list_blocks("sources"):
+        if b.get("Name") == (mic or info.get("Default Source")):
+            state["mic_input"] = _percent(b)
+            state["mic_muted"] = int(b.get("Mute") == "yes")
+    for b in _list_blocks("sinks"):
+        if b.get("Name") == (speaker or info.get("Default Sink")):
+            state["speaker"] = _percent(b)
+    music = [v for v in map(_percent, _music_streams()) if v is not None]
+    state["music"] = max(music) if music else None
+    return state
+
+
+def set_mixer(which: str, percent: float, mic: str, speaker: str) -> None:
+    """which: 'mic_input' (also unmutes the mic), 'music' or 'speaker'."""
+    pct = f"{max(0, round(percent))}%"
+    try:
+        if which == "mic_input":
+            _run(["pactl", "set-source-volume", mic or "@DEFAULT_SOURCE@", pct])
+            _run(["pactl", "set-source-mute", mic or "@DEFAULT_SOURCE@", "0"])
+        elif which == "speaker":
+            _run(["pactl", "set-sink-volume", speaker or "@DEFAULT_SINK@", pct])
+        elif which == "music":
+            for b in _music_streams():
+                _run(["pactl", "set-sink-input-volume", b["index"], pct])
+    except (OSError, subprocess.TimeoutExpired):
+        pass

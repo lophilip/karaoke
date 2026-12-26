@@ -3,8 +3,8 @@
 Sends your microphone to your speakers, mixed with whatever else is playing (YouTube in the browser, etc.), with reverb you can adjust or turn off. Python + NiceGUI front end. The audio itself is handled by **PipeWire** or **PulseAudio**, whichever is running; the app detects it automatically.
 
 ```
-mic ──► dry loopback ───────────────────► speakers   (Mic volume)
-mic ──► GVerb reverb (wet only) ────────► speakers   (Mic volume × Reverb level)
+mic ──► dry loopback ───────────────────► speakers   (Voice)
+mic ──► GVerb reverb (wet only) ────────► speakers   (Voice × Reverb level)
 YouTube / browser ──────────────────────► speakers   (unchanged)
 ```
 
@@ -34,7 +34,7 @@ This runs the setup, adds **Karaoke Mixer** to the applications menu and pins it
 
 1. Pick your **Microphone** and **Speakers**. Use the same output your browser plays YouTube through, or leave both on *System default*.
 2. Press **Start** and play a karaoke video.
-3. Adjust **Mic volume**, turn **Reverb** on or off, pick a preset, or fine-tune room size, reverb time, damping and the other sliders.
+3. Balance the sound in the **Mixer**: **Voice** (up to 200%, +18 dB), **Music** (every other program that is playing), **Speakers** and **Microphone input**. The last three are the system's own volumes, so they stay changed after you quit. Then turn **Reverb** on or off, pick a preset, or fine-tune room size, reverb time, damping and the other sliders.
    * Volume, mute and reverb on/off change instantly.
    * Room size, time, damping, brightness, early and tail settings rebuild just the reverb path about 0.4 s after you let go of the slider. Your dry voice keeps playing.
 4. **Use headphones**, or keep the mic away from the speakers. Otherwise you'll get feedback howl.

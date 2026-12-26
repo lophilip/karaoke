@@ -24,7 +24,7 @@ class Settings:
     pa_latency_ms: int = 20          # PulseAudio: module-loopback latency in ms
 
     # levels
-    mic_volume: float = 1.0          # 0..2 linear
+    mic_volume: float = 1.0          # 0..2, cubic like desktop volume controls (2 = +18 dB)
     muted: bool = False
 
     # reverb (GVerb)

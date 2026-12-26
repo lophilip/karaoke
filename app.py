@@ -14,6 +14,7 @@ from dataclasses import asdict
 
 from nicegui import Client, app, background_tasks, run, ui
 
+from karaoke import pulse
 from karaoke.engine import KaraokeEngine, levels, reverb_key, routing_key
 from karaoke.i18n import LANGUAGES, tr, tr_error
 from karaoke.settings import LATENCY_CHOICES, PA_LATENCY_CHOICES, PRESETS, Settings
@@ -109,6 +110,56 @@ def labeled_slider(label: str, attr: str, lo: float, hi: float, step: float, fmt
         ui.label(label).classes("w-40 shrink-0")
         ui.slider(min=lo, max=hi, step=step).bind_value(settings, attr).classes("grow")
         ui.label().bind_text_from(settings, attr, backward=fmt).classes("w-20 text-right font-mono")
+
+
+def system_mixer() -> None:
+    """Sliders for system volumes. They follow changes made elsewhere (e.g. volume keys)."""
+    sliders, pending = {}, {}
+    busy = set()
+    touched = 0.0
+
+    async def push(which: str, value: float) -> None:
+        nonlocal touched
+        touched = time.monotonic()
+        pending[which] = value
+        if which in busy:
+            return  # the call already running picks up the newest value
+        busy.add(which)
+        try:
+            while which in pending:
+                await run.io_bound(pulse.set_mixer, which, pending.pop(which),
+                                   settings.mic, settings.speaker)
+                touched = time.monotonic()
+        finally:
+            busy.discard(which)
+
+    for which, label, top in (("music", "music", 100), ("speaker", "speaker_volume", 100),
+                              ("mic_input", "mic_input", 150)):
+        with ui.row().classes("w-full items-center no-wrap gap-3"):
+            ui.label(T(label)).classes("w-40 shrink-0")
+            slider = ui.slider(min=0, max=top, step=1, value=0).classes("grow")
+            # Fires only when the user moves it, not when refresh() sets the value.
+            slider.on("update:model-value", lambda e, w=which: push(w, e.args), throttle=0.1)
+            ui.label().classes("w-20 text-right font-mono") \
+                .bind_text_from(slider, "value", backward=lambda v: f"{v:.0f}%")
+            sliders[which] = (slider, top)
+    muted_label = ui.label(T("mic_muted")).classes("text-amber-400")
+    muted_label.set_visibility(False)
+
+    async def refresh() -> None:
+        if busy or time.monotonic() - touched < 1.5:
+            return
+        started = time.monotonic()
+        state = await run.io_bound(pulse.mixer_state, settings.mic, settings.speaker)
+        if state is None or busy or touched > started:
+            return  # shutting down, or the user moved a slider meanwhile
+        for which, (slider, top) in sliders.items():
+            slider.set_enabled(state[which] is not None)
+            if state[which] is not None:
+                slider.value = min(state[which], top)
+        muted_label.set_visibility(bool(state["mic_muted"]))
+
+    ui.timer(2.0, refresh)
 
 
 @ui.page("/")
@@ -216,10 +267,10 @@ async def index() -> None:
                     sel.options[cur] = T("not_connected", name=cur)
                     sel.update()
 
-        # ---------------------------------------------------------------- mic
+        # ---------------------------------------------------------------- mixer
         with ui.card().classes("w-full"):
             with ui.row().classes("w-full items-center justify-between"):
-                ui.label(T("microphone")).classes("text-lg font-semibold")
+                ui.label(T("mixer")).classes("text-lg font-semibold")
                 mute_btn = ui.button()
 
                 def refresh_mute() -> None:
@@ -234,6 +285,8 @@ async def index() -> None:
                 mute_btn.on_click(toggle_mute)
                 refresh_mute()
             labeled_slider(T("mic_volume"), "mic_volume", 0, 2, 0.01, lambda v: f"{v * 100:.0f}%")
+            system_mixer()
+            ui.label(T("mixer_tip")).classes("text-sm text-slate-400")
             ui.label(T("feedback_tip")).classes("text-sm text-slate-400")
 
         # ---------------------------------------------------------------- reverb

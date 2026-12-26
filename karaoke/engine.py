@@ -48,7 +48,7 @@ PA_DRY_STREAM, PA_WET_STREAM = "karaoke_fx_dry", "karaoke_fx_wet"
 
 
 def levels(s: Settings) -> Tuple[float, float]:
-    """(dry, wet) stream volumes, linear."""
+    """(dry, wet) stream volumes as fractions of 100%, on PulseAudio's cubic scale."""
     vol = 0.0 if s.muted else max(0.0, s.mic_volume)
     wet = vol * s.reverb_level if s.reverb_on else 0.0
     return vol, wet
@@ -336,7 +336,10 @@ class PipeWireBackend:
         return err
 
     def set_levels(self, s: Settings) -> bool:
-        dry, wet = levels(s)
+        # PipeWire takes linear gain. Cube the mic volume to match the PulseAudio (and
+        # desktop) volume scale, so that 200% is +18 dB on both backends, not +6 dB here.
+        dry = levels(s)[0] ** 3
+        wet = dry * s.reverb_level if s.reverb_on else 0.0
         ok = True
         if DRY_OUT in self.dry.ids:
             ok &= pw.set_volume(self.dry.ids[DRY_OUT], dry, channels=1)
