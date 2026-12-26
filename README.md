@@ -22,6 +22,14 @@ Options: `./run.sh --no-browser` doesn't open a browser tab. `KARAOKE_BACKEND=pu
 
 Settings are saved to `~/.config/karaoke/settings.json`.
 
+### Dock icon (Ubuntu)
+
+```bash
+./install-launcher.sh      # no sudo; run it as the person who will use the app
+```
+
+This runs the setup, adds **Karaoke Mixer** to the applications menu and pins it to the dock. The icon runs `run.sh`. Closing the browser tab does not turn the microphone off: press **Stop** first. To get the page back, open http://localhost:8080. Run the script again if you move the folder.
+
 ## Use
 
 1. Pick your **Microphone** and **Speakers**. Use the same output your browser plays YouTube through, or leave both on *System default*.
@@ -77,6 +85,8 @@ karaoke/pw.py          pw-dump / pw-cli helpers
 karaoke/pulse.py       pactl helpers
 karaoke/settings.py    settings dataclass and presets
 setup.sh / run.sh      create the venv / start the app
+install-launcher.sh    add the app to the menu and dock
+icon.svg               the dock icon
 docker/test-ubuntu20.04.sh   headless smoke test on Ubuntu 20.04 + PulseAudio
 venv/                  Python virtual environment (created by setup.sh)
 ```
